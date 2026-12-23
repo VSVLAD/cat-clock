@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Кот-часы</title>
+
+    <!-- Favicon: мордочка кота (inline SVG, не требует отдельного файла) -->
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='18,42 26,10 42,30' fill='%231a1a1a'/%3E%3Cpolygon points='82,42 74,10 58,30' fill='%231a1a1a'/%3E%3Ccircle cx='50' cy='56' r='40' fill='%231a1a1a'/%3E%3Ccircle cx='38' cy='49' r='7' fill='%23f5e663'/%3E%3Ccircle cx='62' cy='49' r='7' fill='%23f5e663'/%3E%3Cellipse cx='38' cy='49' rx='2.5' ry='4.5' fill='%23000'/%3E%3Cellipse cx='62' cy='49' rx='2.5' ry='4.5' fill='%23000'/%3E%3Cpolygon points='46,64 54,64 50,70' fill='%23e57c72'/%3E%3C/svg%3E">
+
+    <!-- Telegram WebApp SDK. При открытии вне Telegram просто игнорируется -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+    <style>
+      :root {
+        /* Цвета подставляются Telegram автоматически (светлая/тёмная тема) */
+        --app-bg: var(--tg-theme-bg-color, #ffffff);
+      }
+
+      body {
+        margin: 0;
+        height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        /*background: var(--app-bg);*/
+        background: #ffffff;
+        overflow: hidden;
+        transition: background .3s ease;
+      }
+
+      .cat {
+        position: relative;
+        width: 400px;
+        height: 620px;
+        /* Масштаб выставляется JS-скриптом под размер экрана */
+        transform-origin: center center;
+      }
+
+      /* Тёмная тема: лёгкая световая обводка, чтобы чёрный кот не сливался с фоном */
+      body.dark .cat {
+        filter: drop-shadow(0 0 2px rgba(255, 255, 255, .16)) drop-shadow(0 8px 24px rgba(0, 0, 0, .35));
+      }
+
+      /* Голова */
+      .head {
+        position: absolute;
+        top: -16px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 236px;
+        height: 200px;
+        background: #1a1a1a;
+        border-radius: 50%;
+        z-index: 5;
+      }
+
+      /* Уши */
+      .ear {
+        position: absolute;
+        width: 0;
+        height: 0;
+        border-left: 40px solid transparent;
+        border-right: 40px solid transparent;
+        border-bottom: 70px solid #1a1a1a;
+        top: -45px;
+      }
+
+      .ear.left {
+        left: 15px;
+        transform: rotate(-25deg);
+      }
+
+      .ear.right {
+        right: 15px;
+        transform: rotate(25deg);
+      }
+
+      .ear::after {
+        content: '';
+        position: absolute;
+        border-left: 20px solid transparent;
+        border-right: 20px solid transparent;
+        border-bottom: 40px solid #555;
+        top: 28px;
+        left: -20px;
+      }
+
+      /* Глаза */
+      .eye {
+        position: absolute;
+        top: 55px;
+        width: 60px;
+        height: 60px;
+        background: #f5e663;
+        border-radius: 50%;
+        overflow: hidden;
+      }
+
+      .eye.left {
+        left: 40px;
+      }
+
+      .eye.right {
+        right: 40px;
+      }
+
+      .pupil {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 22px;
+        height: 40px;
+        background: #000;
+        border-radius: 50%;
+        transform: translate(-50%, -50%);
+        transition: transform .6s ease;
+      }
+
+      /* Нос и рот */
+      .nose {
+        position: absolute;
+        top: 130px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 0;
+        height: 0;
+        border-left: 12px solid transparent;
+        border-right: 12px solid transparent;
+        border-top: 14px solid #e57c72;
+      }
+
+      .mouth {
+        position: absolute;
+        top: 145px;
+        left: 50%;
+      }
+
+      .mouth::before {
+        left: 0;
+        border-radius: 0 0 0 100%;
+      }
+
+      .mouth::after {
+        right: 0;
+        border-radius: 0 0 100% 0;
+      }
+
+      .mouth::before,
+      .mouth::after {
+        content: '';
+        position: absolute;
+        width: 26px;
+        height: 20px;
+        border: 2px solid #444;
+        border-top: none;
+        border-left: none;
+        border-right: none;
+      }
+
+
+      /* Усы — расходятся от носа наружу */
+      .whisker {
+        position: absolute;
+        height: 3px;
+        width: 75px;
+        background: #888;
+        border-radius: 2px;
+      }
+
+      .whisker.w1 {
+        top: 112px;
+        left: -45px;
+        transform: rotate(18deg);
+        transform-origin: right center;
+      }
+
+      .whisker.w2 {
+        top: 135px;
+        left: -55px;
+        transform: rotate(0deg);
+        transform-origin: right center;
+      }
+
+      .whisker.w3 {
+        top: 158px;
+        left: -45px;
+        transform: rotate(-18deg);
+        transform-origin: right center;
+      }
+
+      .whisker.w4 {
+        top: 112px;
+        right: -45px;
+        transform: rotate(-18deg);
+        transform-origin: left center;
+      }
+
+      .whisker.w5 {
+        top: 135px;
+        right: -55px;
+        transform: rotate(0deg);
+        transform-origin: left center;
+      }
+
+      .whisker.w6 {
+        top: 158px;
+        right: -45px;
+        transform: rotate(18deg);
+        transform-origin: left center;
+      }
+
+      /* Туловище — циферблат */
+      .body {
+        position: absolute;
+        top: 160px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 340px;
+        height: 340px;
+        background: #1a1a1a;
+        border-radius: 50%;
+        z-index: 4;
+      }
+
+      .face {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 260px;
+        height: 260px;
+        background: radial-gradient(circle at 35% 30%, #fdfaf0, #e8e0c8);
+        border: 8px solid #333;
+        border-radius: 50%;
+        box-shadow: 0 0 25px rgba(255, 255, 255, .15) inset;
+      }
+
+      .mark {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 5px;
+        height: 16px;
+        background: #333;
+        border-radius: 3px;
+        transform-origin: 50% 0;
+      }
+
+      /* Стрелки */
+      .hand {
+        position: absolute;
+        left: 50%;
+        bottom: 50%;
+        transform-origin: 50% 100%;
+        border-radius: 10px;
+        z-index: 10;
+      }
+
+      .hour {
+        width: 9px;
+        height: 70px;
+        background: #111;
+        margin-left: -4.5px;
+      }
+
+      .minute {
+        width: 6px;
+        height: 100px;
+        background: #333;
+        margin-left: -3px;
+      }
+
+      .second {
+        width: 3px;
+        height: 115px;
+        background: #e74c3c;
+        margin-left: -1.5px;
+      }
+
+      .center-dot {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 14px;
+        height: 14px;
+        background: #e74c3c;
+        border: 3px solid #111;
+        border-radius: 50%;
+        transform: translate(-50%, -50%);
+        z-index: 11;
+      }
+
+      /* Хвост — по центру снизу тела, качается как маятник */
+      .tail {
+        position: absolute;
+        top: 470px;
+        left: 50%;
+        width: 35px;
+        height: 150px;
+        margin-left: -10px;
+        background: #1a1a1a;
+        border-radius: 16px;
+        transform-origin: 50% 0;
+        animation: pendulum 1s ease-in-out infinite;
+        z-index: 1;
+      }
+
+      .tail::after {
+        content: '';
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        width: 26px;
+        height: 26px;
+        background: #333;
+        border-radius: 50%;
+      }
+
+      @keyframes pendulum {
+
+        0%,
+        100% {
+          transform: rotate(-30deg);
+        }
+
+        50% {
+          transform: rotate(30deg);
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+
+    <div class="cat" id="cat">
+      <div class="tail"></div>
+
+      <div class="body">
+        <div class="face" id="face">
+          <div class="hand hour" id="hour"></div>
+          <div class="hand minute" id="minute"></div>
+          <div class="hand second" id="second"></div>
+          <div class="center-dot"></div>
+        </div>
+      </div>
+
+      <div class="head">
+        <div class="ear left"></div>
+        <div class="ear right"></div>
+        <div class="eye left">
+          <div class="pupil" id="pupil1"></div>
+        </div>
+        <div class="eye right">
+          <div class="pupil" id="pupil2"></div>
+        </div>
+        <div class="nose"></div>
+        <div class="mouth"></div>
+        <div class="whisker w1"></div>
+        <div class="whisker w2"></div>
+        <div class="whisker w3"></div>
+        <div class="whisker w4"></div>
+        <div class="whisker w5"></div>
+        <div class="whisker w6"></div>
+      </div>
+    </div>
+
+    <script>
+      // ===== Telegram WebApp интеграция =====
+      const tg = window.Telegram && window.Telegram.WebApp ? Telegram.WebApp : null;
+
+      if (tg) {
+        tg.ready();
+        tg.expand(); // разворачиваем на весь экран
+
+        // Цвет шапки/статус-бара в тон фону приложения
+        try { tg.setHeaderColor('bg_color'); } catch (e) { /* старые версии SDK */ }
+
+        // Блокируем свайп вниз (чтобы не закрывать приложение случайно)
+        if (tg.isVersionAtLeast && tg.isVersionAtLeast('6.2')) {
+          try { tg.disableVerticalSwipes(); } catch (e) { /* ignore */ }
+        }
+
+        // Реакция на смену темы в реальном времени
+        /*if (tg.onThemeChanged) {
+          tg.onThemeChanged(applyTheme);
+        }*/
+      }
+
+      function applyTheme() {
+        const scheme = (tg && tg.colorScheme) || 'light';
+        /*document.body.classList.toggle('dark', scheme === 'dark');*/
+      }
+      applyTheme();
+
+      // ===== Масштабирование под экран (телефон/десктоп) =====
+      const catEl = document.getElementById('cat');
+      const BASE_W = 400, BASE_H = 620; // естественные размеры кота
+
+      function fitToScreen() {
+        const pad = 16; // небольшой отступ от краёв
+        const scale = Math.min(
+          1,
+          (window.innerWidth - pad) / BASE_W,
+          (window.innerHeight - pad) / BASE_H
+        );
+        catEl.style.transform = 'scale(' + scale + ')';
+      }
+      window.addEventListener('resize', fitToScreen);
+      fitToScreen();
+
+      // Лёгкая тактильная отдача при тапе по коту (внутри Telegram)
+      catEl.addEventListener('pointerdown', function () {
+        if (tg && tg.HapticFeedback) {
+          try { tg.HapticFeedback.impactOccurred('light'); } catch (e) { /* ignore */ }
+        }
+      });
+
+      // ===== Часы =====
+      const face = document.getElementById('face');
+      for (let i = 0; i < 12; i++) {
+        const m = document.createElement('div');
+        m.className = 'mark';
+        m.style.transform =
+          `rotate(${i * 30}deg) translateY(-122px) translateX(-50%)`;
+        face.appendChild(m);
+      }
+
+      const hour = document.getElementById('hour');
+      const minute = document.getElementById('minute');
+      const second = document.getElementById('second');
+      const pupil1 = document.getElementById('pupil1');
+      const pupil2 = document.getElementById('pupil2');
+
+      let eyeRight = false;
+
+      function tick() {
+        const now = new Date();
+        const s = now.getSeconds();
+        const m = now.getMinutes();
+        const h = now.getHours() % 12;
+
+        second.style.transform = `rotate(${s * 6}deg)`;
+        minute.style.transform = `rotate(${m * 6 + s * 0.1}deg)`;
+        hour.style.transform = `rotate(${h * 30 + m * 0.5}deg)`;
+
+        eyeRight = !eyeRight;
+        const dx = eyeRight ? 8 : -8;
+        pupil1.style.transform = `translate(calc(-50% + ${dx}px), -50%)`;
+        pupil2.style.transform = `translate(calc(-50% + ${dx}px), -50%)`;
+      }
+
+      tick();
+      setInterval(tick, 1000);
+    </script>
+
+  </body>
+
+</html>
